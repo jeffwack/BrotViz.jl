@@ -11,6 +11,7 @@ include("treelayouts.jl")
 include("showtree.jl")
 include("showspider.jl")
 include("showrays.jl")
+include("parameterrays.jl")
 include("mandelbrotset.jl")
 include("juliaset.jl")
 include("interiorbinarydecomp.jl")
@@ -29,6 +30,9 @@ export TreeLayout, generation_layout, reingold_tilford_layout,
        juliasetplot, juliasetplot!,
        spiderplot!, showspider,
        plotrays, plotrays!,
+       parameterray, parameterraysplot, parameterraysplot!,
+       denseparameterraysplot, denseparameterraysplot!, densedynamicraysplot!,
+       parameterrayfan, parameterrayfanplot!, rayfanplot!,
        dynamicraysplot, dynamicraysplot!,
        kneadingtable,
        expansionwedgeplot, expansionwedgeplot!,

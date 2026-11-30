@@ -9,13 +9,13 @@ function mandelbrotsetplot!(ax, center, zoom;
         resolution=(1000, 1000), max_iterations=100,
         escape_radius=2.0, colormap=:PRGn_9,
         interior_color=:black, color_mode=:escape_time,
-        modulus_period=50)
+        modulus_period=50, alpha=1.0)
 
     # Create coordinate patch
-    patch = create_mandelbrot_patch(center, zoom, resolution)
+    x_range, y_range, patch = create_mandelbrot_patch(center, zoom, resolution)
 
-    # Compute escape times
-    problem_array = mproblem_array(patch, escape(escape_radius), max_iterations)
+    # Compute escape times (escape compares against |z|^2)
+    problem_array = mproblem_array(patch, escape(escape_radius^2), max_iterations)
     escape_data = escapetime.(problem_array)
 
     # Apply coloring based on mode
@@ -25,12 +25,14 @@ function mandelbrotsetplot!(ax, center, zoom;
         pic = mod.([x[1] for x in escape_data], modulus_period)
     elseif color_mode == :binary
         pic = [isnan(x[1]) ? 0 : 1 for x in escape_data]
+    elseif color_mode == :binary_decomposition
+        pic = assignbinary.(escape_data)
     else
         error("Unknown color_mode: $color_mode")
     end
 
-    # Create the heatmap
-    heatmap!(ax, pic, colormap=colormap, nan_color=interior_color)
+    # Create the heatmap in the coordinates of the complex plane
+    heatmap!(ax, x_range, y_range, pic, colormap=colormap, nan_color=interior_color, alpha=alpha)
 
     return ax
 end
@@ -54,8 +56,8 @@ function create_mandelbrot_patch(center::Complex, zoom::Real, resolution::Tuple{
     x_range = LinRange(real(center) - half_width, real(center) + half_width, width)
     y_range = LinRange(imag(center) - half_height, imag(center) + half_height, height)
 
-    # Create complex coordinate matrix
-    return [x + y*im for y in reverse(y_range), x in x_range]
+    # Create complex coordinate matrix, indexed [x, y] as heatmap! expects
+    return x_range, y_range, [x + y*im for x in x_range, y in y_range]
 end
 
 # ============================================================================

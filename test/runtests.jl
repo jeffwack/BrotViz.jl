@@ -1,5 +1,6 @@
 using BrotViz
 using Test
+using Mandelbrot: parameter, orbit, BinaryExpansion
 
 using BrotViz: EscapeTimeProblem, escapetime, escape, triangulable, halton,
                banddisagreement, rawdisagreement
@@ -393,7 +394,7 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
         @test isnan(smoothcount(resolve(-0.2 + 0.0im), 64))      # interior
 
         @testset "brackets its integer count" begin
-            for c in (1.0 + 0im, 0.5 + 0.2im, -2.1 + 0im, 0.3 + 0.5im, -0.75 + 0.3im)
+            for c in (1.0 + 0im, 0.5 + 0.2im, -2.1 + 0im, 0.4 + 0.5im, -0.75 + 0.3im)
                 s = resolve(c)
                 ν = smoothcount(s, R2)
                 @test s.n <= ν < s.n + 1
@@ -527,5 +528,142 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
         @test triangulable(Point2f[(0, 0), (1, 1), (2, 2), (0, 2)])
         # scale invariance: the same shape, shrunk, is still triangulable
         @test triangulable(Point2f[(0, 0), (1e-4, 0), (0, 1e-4)])
+    end
+
+    @testset "parameter rays" begin
+        # The root of the period-n hyperbolic component with center c0: follow
+        # the n-cycle through the critical point from multiplier 0 to multiplier 1
+        # by solving f_c^n(z) = z, (f_c^n)'(z) = t with Newton's method in (z, c).
+        function componentroot(c0, n; steps = 200)
+            z, c = 0.0im, complex(c0)
+            for t in range(0, 1; length = steps + 1)[2:end]
+                for _ in 1:50
+                    w, dw, dwc, dwzz, dwzc = z, 1.0 + 0im, 0.0im, 0.0im, 0.0im
+                    for _ in 1:n
+                        dwzc = 2 * (dwc * dw + w * dwzc)
+                        dwzz = 2 * (dw^2 + w * dwzz)
+                        dwc = 2w * dwc + 1
+                        dw = 2w * dw
+                        w = w^2 + c
+                    end
+                    step = [dw-1 dwc; dwzz dwzc] \ [w - z, dw - t]
+                    z -= step[1]
+                    c -= step[2]
+                    sum(abs, step) < 1e-15 && break
+                end
+            end
+            return c
+        end
+
+        function escapes(c)
+            z = 0.0im
+            for _ in 1:100_000
+                z = z^2 + c
+                abs2(z) > 1e6 && return true
+            end
+            return false
+        end
+
+        @testset "root helper finds the known roots" begin
+            @test componentroot(parameter(1//3, 1000), 2) ≈ -0.75 atol = 1e-10
+            @test componentroot(parameter(3//7, 1000), 3) ≈ -1.75 atol = 1e-10
+            @test componentroot(parameter(1//15, 1000), 4) ≈ 0.25 + 0.5im atol = 1e-10
+        end
+
+        @testset "known landing points" begin
+            @test parameterray(1//6; depth = 40)[end] ≈ im atol = 1e-12
+            @test parameterray(1//2; depth = 30)[end] ≈ -2 atol = 1e-12
+        end
+
+        @testset "preperiodic ray at $θ lands at the spider's Misiurewicz point" for θ in
+                (1//6, 1//4, 1//12, 1//10, 3//10, 7//24, 5//12)
+            @test abs(parameterray(θ; depth = 40)[end] - parameter(θ, 1000)) < 1e-6
+        end
+
+        @testset "periodic ray at $θ approaches the root of the spider's component" for θ in
+                (1//3, 2//3, 1//7, 2//7, 3//7, 4//7, 1//15, 4//15, 19//127)
+            root = componentroot(parameter(θ, 1000), orbit(θ).period)
+            dist = [abs(parameterray(θ; depth)[end] - root) for depth in (20, 30, 40, 50)]
+            @test issorted(dist; rev = true)
+            @test dist[end] < 0.1
+        end
+
+        @testset "rays stay outside the Mandelbrot set" for θ in (1//7, 1//6, 4//15)
+            @test all(escapes, parameterray(θ; depth = 40))
+        end
+
+        @test parameterray(6//7) ≈ conj.(parameterray(1//7))
+
+        @testset "ray fan" begin
+            box = (-0.65, -0.45, 0.51, 0.71)
+            spacing, maxlevel = 0.01, 8
+            angles, rays = parameterrayfan(9//31, 10//31; box, spacing, depth = 20, maxlevel)
+            @test first(angles) == 9//31 && last(angles) == 10//31
+            @test issorted(angles) && allunique(angles)
+            @test length(rays) == length(angles)
+            @test rays[1] == parameterray(9//31; depth = 20)
+            # neighbours are within `spacing` inside the box, unless bisection hit maxlevel
+            inbox(p) = box[1] <= real(p) <= box[2] && box[3] <= imag(p) <= box[4]
+            for k in 1:(length(angles) - 1)
+                a, b = rays[k], rays[k + 1]
+                g = maximum((abs(a[i] - b[i]) for i in eachindex(a) if inbox(a[i]) || inbox(b[i]));
+                    init = 0.0)
+                capped = angles[k + 1] - angles[k] == (10//31 - 9//31) / 2^maxlevel
+                @test g <= spacing || capped
+            end
+        end
+
+        @testset "binary decomposition kernel" begin
+            center, zoom, R, maxiter = -0.55 + 0.61im, 0.2, 100, 300
+            xs, ys, pic = BrotViz._binarydecomposition(center, zoom, (40, 40), 1, R, maxiter;
+                fade = false)
+            reference = [BrotViz.assignbinary(escapetime(EscapeTimeProblem(
+                    complex(x, y), z -> z * z + complex(x, y), escape(R^2), maxiter)))
+                for x in xs, y in ys]
+            @test isequal(pic, reference)          # NaN where interior
+            _, _, pic3 = BrotViz._binarydecomposition(center, zoom, (40, 40), 3, R, maxiter)
+            @test all(v -> isnan(v) || 0 <= v <= 1, pic3)
+            @test any(v -> 0 < v < 1, pic3)        # some pixels average to grey
+
+            # For c = 0 the nth iterate of w is w^(2^(n-1)), so the color is exactly
+            # the nth binary digit of arg(w) / 2π, and the unit disk is interior.
+            xs, ys, pic = BrotViz._binarydecomposition(0.0im, 6.0, (41, 41), 1, R, maxiter;
+                fade = false, julia = 0.0im)
+            for (i, x) in enumerate(xs), (j, y) in enumerate(ys)
+                w = complex(x, y)
+                abs(w) < 0.99 && (@test isnan(pic[i, j]); continue)
+                abs(w) < 1.01 && continue
+                n = 1
+                while abs(w)^(2.0^(n - 1)) <= R
+                    n += 1
+                end
+                θ = mod(angle(w) / 2π, 1)
+                # skip exact ties, which the symmetric grid hits on the axes and
+                # diagonals: a dyadic angle at this digit, or |z_n| right at R
+                abs(2.0^n * θ - round(2.0^n * θ)) < 1e-6 && continue
+                abs(log(abs(w)^(2.0^(n - 1)) / R)) < 1e-6 && continue
+                digit = mod(floor(Int, 2.0^n * θ), 2)
+                @test pic[i, j] == 1 - digit
+            end
+        end
+
+        @testset "box entry" begin
+            box = (-1.0, 1.0, -1.0, 1.0)
+            @test BrotViz._boxentry([3.0 + 0.5im, 0.0 + 0.5im], box) == (:right, 1.0 + 0.5im)
+            @test BrotViz._boxentry([0.5 + 3im, 0.5 + 0im], box) == (:top, 0.5 + 1.0im)
+            @test BrotViz._boxentry([-2.0 - 3im, 0.0 + 0im], box)[1] == :bottom   # through a corner region
+            @test BrotViz._boxentry([3.0 + 0im, 4.0 + 0im], box) === nothing      # never enters
+            @test BrotViz._boxentry([0.0 + 0im, 3.0 + 0im], box) === nothing      # starts inside
+        end
+
+        @testset "binary decomposition along the ray at $θ reads off its digits" for θ in
+                (1//7, 4//15, 1//6, 9//31)
+            digits = BinaryExpansion(θ)
+            R = 100
+            for c in parameterray(θ; depth = 25)[9:end]   # skip points outside |c| > R
+                n, z = escapetime(EscapeTimeProblem(c, z -> z * z + c, escape(R^2), 500))
+                @test BrotViz.assignbinary((n, z)) == 1 - Int(digits[n])
+            end
+        end
     end
 end
