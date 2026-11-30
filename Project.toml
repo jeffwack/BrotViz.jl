@@ -17,7 +17,7 @@ ColorSchemes = "3"
 Colors = "0.13"
 Makie = "0.24"
 Mandelbrot = "0.7"
-julia = "1.12"
+julia = "1.10"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
