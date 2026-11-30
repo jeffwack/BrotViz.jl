@@ -13,14 +13,13 @@ function _tree_node_labels(nodes, criticalorbit)
     return labels
 end
 
-function _colored_tree_data(angle::Rational; colorscheme=DEFAULT_TREE_COLORSCHEME)
-    HC = HyperbolicComponent(angle)
-    htree = HC.htree
+# Node colours come from the oriented tree's 0/1 labelling, so no embedding is needed.
+function _colored_tree_data(htree::OrientedHubbardTree; colorscheme=DEFAULT_TREE_COLORSCHEME)
     (E, nodes) = Mandelbrot.adjlist(htree.adj)
-    nodetypes = classify_nodes(nodes, HC)
+    nodetypes = classify_nodes(nodes, htree)
     nodecolors = [colorscheme[t] for t in nodetypes]
     edgecolorfn = (ii, n) -> edge_color(nodetypes[ii], nodetypes[n], colorscheme)
-    return HC, htree, E, nodes, nodecolors, edgecolorfn
+    return E, nodes, nodecolors, edgecolorfn
 end
 
 function _tree_data(H::HubbardTree)
@@ -36,7 +35,7 @@ end
 
 
 # ============================================================================
-# Embedded Tree Plot (Rational only — requires HyperbolicComponent)
+# Embedded Tree Plot (Rational only — requires EmbeddedHubbardTree)
 # ============================================================================
 
 function embeddedtreeplot!(ax, angle::Rational;
@@ -44,19 +43,21 @@ function embeddedtreeplot!(ax, angle::Rational;
         ray_colormap=:rainbow, julia_resolution=20,
         colorscheme=DEFAULT_TREE_COLORSCHEME, show_labels=true)
 
-    HC, htree, EdgeList, Nodes, nodecolors, edgecolorfn = _colored_tree_data(angle; colorscheme)
+    EHT = EmbeddedHubbardTree(angle)
+    htree = EHT.htree
+    EdgeList, Nodes, nodecolors, edgecolorfn = _colored_tree_data(htree; colorscheme)
     criticalorbit = orbit(htree.criticalpoint)
 
     # Julia set background
     if show_julia
-        julia = inverseiterate(HC.parameter, julia_resolution)
+        julia = inverseiterate(EHT.parameter, julia_resolution)
         scatter!(ax, real(julia), imag(julia), markersize=1, color=:black)
     end
 
     # Edges
     for (ii, p) in enumerate(EdgeList)
         for n in p
-            cmplxedge = HC.edges[Set([Nodes[ii], Nodes[n]])][2]
+            cmplxedge = EHT.edges[Set([Nodes[ii], Nodes[n]])][2]
             realedge = Point.(real.(cmplxedge), imag.(cmplxedge))
             col = edgecolorfn(ii, n)
             lines!(ax, realedge, color=col, linewidth=1, transparency=true, overdraw=true)
@@ -65,7 +66,7 @@ function embeddedtreeplot!(ax, angle::Rational;
 
     # External rays
     if show_rays
-        rays = collect(values(HC.rays))
+        rays = collect(values(EHT.rays))
         nrays = length(rays)
         for (j, ray) in enumerate(rays)
             lines!(ax, real(ray), imag(ray), color=get(ColorSchemes.rainbow, float(j)/float(nrays)))
@@ -73,7 +74,7 @@ function embeddedtreeplot!(ax, angle::Rational;
     end
 
     # Nodes
-    zvalues = [HC.vertices[node] for node in Nodes]
+    zvalues = [EHT.vertices[node] for node in Nodes]
     pos = Point.(real.(zvalues), imag.(zvalues))
     scatter!(ax, pos, color=nodecolors, markersize=node_size)
 
@@ -112,12 +113,13 @@ function treeplot!(ax, H::HubbardTree, layout::TreeLayout{<:Real};
     return ax
 end
 
-# Colored variant: angles know their hyperbolic component, so we have
-# per-node color info.
+# Colored variant: an angle determines an oriented Hubbard tree, whose 0/1
+# labelling gives per-node color info.
 function treeplot!(ax, angle::Rational, layout::TreeLayout{<:Real};
                    colorscheme=DEFAULT_TREE_COLORSCHEME,
                    show_labels=true, node_size=10)
-    _, htree, E, nodes, nodecolors, edgecolorfn = _colored_tree_data(angle; colorscheme)
+    htree = OrientedHubbardTree(angle)
+    E, nodes, nodecolors, edgecolorfn = _colored_tree_data(htree; colorscheme)
     pos = _layout_points(layout)
 
     for (ii, p) in enumerate(E)
@@ -141,7 +143,7 @@ generationtreeplot!(ax, H::HubbardTree; kwargs...) =
     treeplot!(ax, H, generation_layout(H); kwargs...)
 
 function generationtreeplot!(ax, angle::Rational; kwargs...)
-    htree = HyperbolicComponent(angle).htree
+    htree = OrientedHubbardTree(angle)
     treeplot!(ax, angle, generation_layout(htree); kwargs...)
 end
 
@@ -160,7 +162,7 @@ function treeplot!(ax, H::HubbardTree; layout::Symbol=:generation, kwargs...)
 end
 
 function treeplot!(ax, angle::Rational; layout::Symbol=:generation, kwargs...)
-    htree = HyperbolicComponent(angle).htree
+    htree = OrientedHubbardTree(angle)
     lo = layout == :generation ? generation_layout(htree) :
          layout == :rt         ? reingold_tilford_layout(htree) :
          throw(ArgumentError("unknown layout :$layout"))
@@ -214,47 +216,44 @@ end
 # Legacy functions
 # ============================================================================
 
-function plotedges!(scene, edgevectors)
+# Draw the edges of an EmbeddedHubbardTree (its `edges` field), at half scale.
+function plotedges!(ax, edgevectors)
     for edge in edgevectors
         line = edge[2][2]
-        lines!(scene, real.(line)/2, imag(line)/2, color="black")
+        lines!(ax, real.(line)/2, imag.(line)/2, color="black")
     end
-    return scene
+    return ax
 end
 
 function plotedges(edgevectors)
-    scene = Scene(size=(1000, 1000), aspect=1)
-    return plotedges!(scene, edgevectors)
+    fig = Figure(size=(1000, 1000))
+    ax = Axis(fig[1, 1], aspect=DataAspect())
+    plotedges!(ax, edgevectors)
+    return fig, ax
 end
 
-function embedanim(AIA::AngledInternalAddress, frames)
-    OHT = OrientedHubbardTree(AIA)
-    (E, c) = Mandelbrot.standardedges(OHT)
-
-    edgelist = [E]
-    for ii in 1:frames
-        E = Mandelbrot.refinetree(OHT, c, E)
-        push!(edgelist, E)
-    end
-
-    scene = Scene(size=(1000, 1000), aspect=1)
-    record(scene, "embedding.gif", 1:frames, framerate=3) do ii
-        empty!(scene)
-        plotedges!(scene, edgelist[ii])
+# Animate the embedding: frame k shows the tree after k refinement passes.
+# Points grow roughly 8-fold per pass, so keep `frames` small (≤ 6).
+function embedanim(OHT::OrientedHubbardTree, frames; filename="embedding.gif")
+    edgelist = [EmbeddedHubbardTree(OHT; refinements=k).edges for k in 0:frames]
+    fig = Figure(size=(1000, 1000))
+    ax = Axis(fig[1, 1], aspect=DataAspect())
+    record(fig, filename, eachindex(edgelist), framerate=3) do ii
+        empty!(ax)
+        plotedges!(ax, edgelist[ii])
     end
 end
 
-function embedanim(angle::Rational, frames)
-    AIA = AngledInternalAddress(angle)
-    return embedanim(AIA, frames)
+embedanim(AIA::AngledInternalAddress, frames; kwargs...) = embedanim(OrientedHubbardTree(AIA), frames; kwargs...)
+embedanim(angle::Rational, frames; kwargs...) = embedanim(OrientedHubbardTree(angle), frames; kwargs...)
+
+function showtree!(ax, angle::Rational; refinements=5)
+    return plotedges!(ax, EmbeddedHubbardTree(angle; refinements).edges)
 end
 
-function showtree!(scene, angle::Rational)
-    E = Mandelbrot.refinedtree(angle, 8)
-    return plotedges!(scene, E)
-end
-
-function showtree(angle::Rational)
-    scene = Scene(size=(500, 500))
-    return showtree!(scene, angle)
+function showtree(angle::Rational; kwargs...)
+    fig = Figure(size=(500, 500))
+    ax = Axis(fig[1, 1], aspect=DataAspect())
+    showtree!(ax, angle; kwargs...)
+    return fig, ax
 end

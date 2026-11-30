@@ -2,7 +2,7 @@ function spiderplot!(ax, S)
     n = length(S.legs)
     for (j, leg) in enumerate(S.legs)
         lines!(ax, real(leg), imag(leg), color=get(ColorSchemes.viridis, float(j)/float(n)))
-        text!(ax, real(leg[end]), imag(leg[end]); text="$j")
+        text!(ax, real(leg[1]), imag(leg[1]); text="$j")  # label at the foot (legs run foot -> shoulder)
     end
     r = 6
     limits!(ax, -r-1, r-1, -r, r)

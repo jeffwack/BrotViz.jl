@@ -8,25 +8,25 @@ const DEFAULT_TREE_COLORSCHEME = Dict(
     :b1 => "orange",
 )
 
-function classify_node(node, HC)
+function classify_node(node, htree::OrientedHubbardTree)
     firstchar = node.items[1]
     if firstchar == Mandelbrot.KneadingSymbol{3}("*")
         return :sn
     elseif firstchar == Mandelbrot.KneadingSymbol{3}("A")
-        oz = HC.onezero[node]
+        oz = htree.onezero[node]
         oz == Mandelbrot.Digit{2}(0) && return :a0
         oz === nothing && return :an
         oz == Mandelbrot.Digit{2}(1) && return :a1
     elseif firstchar == Mandelbrot.KneadingSymbol{3}("B")
-        oz = HC.onezero[node]
+        oz = htree.onezero[node]
         oz == Mandelbrot.Digit{2}(0) && return :b0
         oz === nothing && return :bn
         oz == Mandelbrot.Digit{2}(1) && return :b1
     end
 end
 
-function classify_nodes(Nodes, HC)
-    return [classify_node(node, HC) for node in Nodes]
+function classify_nodes(Nodes, htree::OrientedHubbardTree)
+    return [classify_node(node, htree) for node in Nodes]
 end
 
 const INTERIOR_TYPES = Set([:a0, :a1, :b0, :b1])
