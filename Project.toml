@@ -1,6 +1,6 @@
 name = "BrotViz"
 uuid = "b2afee0e-5ae9-4674-9c86-b31c1a479060"
-version = "0.7.0"
+version = "0.8.0-DEV"
 authors = ["Jeffrey Wack <jeffwack111@gmail.com> and contributors"]
 
 [deps]
@@ -10,13 +10,13 @@ Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 Mandelbrot = "52854307-bbd1-4ac7-933f-adc0936abe8a"
 
 [sources]
-Mandelbrot = {url = "https://github.com/jeffwack/Mandelbrot.jl", rev = "v0.7.0"}
+Mandelbrot = {url = "https://github.com/jeffwack/Mandelbrot.jl", rev = "main"}
 
 [compat]
 ColorSchemes = "3"
 Colors = "0.13"
 Makie = "0.24"
-Mandelbrot = "0.7"
+Mandelbrot = "0.8"
 julia = "1.10"
 
 [extras]

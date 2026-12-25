@@ -45,19 +45,6 @@ function image(leaf::Leaf)
     return Leaf(c,d)
 end
 
-function orbit(leaf::Leaf)
-    items = Leaf[]
-
-    while isempty(findall(x->x==leaf,items))
-        push!(items,leaf)
-        leaf = image(leaf)
-    end
-
-    preperiod = findall(x->x==leaf,items)[1] - 1
-
-    return Sequence{Leaf}(items,preperiod)
-    
-end
 
 
 function pre_images(leaf::Leaf, α)
@@ -138,7 +125,7 @@ function linked(X::Leaf,Y::Leaf)
 end
 
 function conjugate(angle::Rational)
-    orb = orbit(angle)
+    orb = orbit(x -> x * 2 % 1, angle)
     n = orb.period
 
     halfa = angle/2
@@ -174,7 +161,7 @@ end
 function hubbardtree(angle::Rational)
     conjugateangle = conjugate(angle)
     leaf = Leaf(angle,conjugateangle)
-    orb = orbit(leaf)
+    orb = orbit(image, leaf)
 
     C = colorschemes[:southwest].colors
 
@@ -199,7 +186,7 @@ function periodiclamination(alpha::Rational)
     c1 = critical_leaf(alpha)
     c2 = critical_leaf(beta)
 
-    orb = orbit(m)
+    orb = orbit(image, m)
 
     f = Figure()
     ax = Axis(f[1, 1],aspect = 1)
