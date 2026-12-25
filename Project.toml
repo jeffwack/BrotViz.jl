@@ -16,7 +16,7 @@ Mandelbrot = {url = "https://github.com/jeffwack/Mandelbrot.jl", rev = "v0.7.0"}
 ColorSchemes = "3"
 Colors = "0.13"
 Makie = "0.24"
-Mandelbrot = "0.7"
+Mandelbrot = "0.8"
 julia = "1.10"
 
 [extras]
