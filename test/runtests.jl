@@ -1,6 +1,6 @@
 using BrotViz
 using Test
-using Mandelbrot: parameter, orbit, BinaryExpansion
+using Mandelbrot: parameter, orbit, double, BinaryExpansion
 
 using BrotViz: EscapeTimeProblem, escapetime, escape, triangulable, halton,
                banddisagreement, rawdisagreement
@@ -582,7 +582,7 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
 
         @testset "periodic ray at $θ approaches the root of the spider's component" for θ in
                 (1//3, 2//3, 1//7, 2//7, 3//7, 4//7, 1//15, 4//15, 19//127)
-            root = componentroot(parameter(θ, 1000), orbit(θ).period)
+            root = componentroot(parameter(θ, 1000), orbit(double, θ).period)
             dist = [abs(parameterray(θ; depth)[end] - root) for depth in (20, 30, 40, 50)]
             @test issorted(dist; rev = true)
             @test dist[end] < 0.1

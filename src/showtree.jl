@@ -46,7 +46,7 @@ function embeddedtreeplot!(ax, angle::Rational;
     EHT = EmbeddedHubbardTree(angle)
     htree = EHT.htree
     EdgeList, Nodes, nodecolors, edgecolorfn = _colored_tree_data(htree; colorscheme)
-    criticalorbit = orbit(htree.criticalpoint)
+    criticalorbit = orbit(shift, htree.criticalpoint)
 
     # Julia set background
     if show_julia
@@ -106,7 +106,7 @@ function treeplot!(ax, H::HubbardTree, layout::TreeLayout{<:Real};
     scatter!(ax, pos, color="black", markersize=node_size)
 
     if show_labels
-        criticalorbit = orbit(H.criticalpoint)
+        criticalorbit = orbit(shift, H.criticalpoint)
         labels = _tree_node_labels(nodes, criticalorbit)
         text!(ax, pos, text=labels)
     end
@@ -130,7 +130,7 @@ function treeplot!(ax, angle::Rational, layout::TreeLayout{<:Real};
     scatter!(ax, pos, color=nodecolors, markersize=node_size)
 
     if show_labels
-        criticalorbit = orbit(htree.criticalpoint)
+        criticalorbit = orbit(shift, htree.criticalpoint)
         labels = _tree_node_labels(nodes, criticalorbit)
         text!(ax, pos, text=labels)
     end
