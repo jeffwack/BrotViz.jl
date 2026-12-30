@@ -21,6 +21,7 @@ include("reconstruction.jl")
 include("voronoibrot.jl")
 include("meshbrot.jl")
 include("refine.jl")
+include("lamination.jl")
 
 export TreeLayout, generation_layout, reingold_tilford_layout,
        embeddedtreeplot, embeddedtreeplot!,
@@ -43,6 +44,7 @@ export TreeLayout, generation_layout, reingold_tilford_layout,
        resolve_all!, sprinkle!, sprinkle_disc!, npending, nresolved,
        VoronoiBrot, voronoibrotplot, voronoibrotplot!, commit!,
        refine!, banddisagreement, rawdisagreement,
-       smoothcount, MeshBrot, meshbrotplot, meshbrotplot!, detach!
+       smoothcount, MeshBrot, meshbrotplot, meshbrotplot!, detach!,
+       show_lamination, periodiclamination
 
 end

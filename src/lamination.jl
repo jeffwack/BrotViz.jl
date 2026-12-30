@@ -45,14 +45,14 @@ function critical_leaf(theta)
 end
 
 function periodiclamination(alpha::Rational)
-    beta = conjugate(alpha)
+    beta = companion(alpha)
 
     m = Leaf(alpha, beta)
 
     c1 = critical_leaf(alpha)
     c2 = critical_leaf(beta)
 
-    orb = orbit(m)
+    orb = orbit(Mandelbrot.double, m)
 
     f = Figure()
     ax = Axis(f[1, 1], aspect = 1)
@@ -62,7 +62,7 @@ function periodiclamination(alpha::Rational)
     hidedecorations!(ax)
     arc!(Point2f(0.0, 0.0), 1.0, 0.0, 2 * π, color = :black)
 
-    n = period(orb)
+    n = orb.period
 
     for (j, leaf) in enumerate(orb.items)
         plot_leaf!(ax, leaf, get(ColorSchemes.rainbow, float(j) / float(n)))
